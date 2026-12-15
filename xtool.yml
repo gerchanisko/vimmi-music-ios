@@ -1,0 +1,5 @@
+version: 1
+bundleID: dev.gerchanisko.DriftPlayer
+product: DriftPlayer
+infoPath: Config/Info.plist
+iconPath: DriftPlayer/Assets.xcassets/AppIcon.appiconset/AppIcon.png
