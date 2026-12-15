@@ -11,14 +11,17 @@ struct NowPlayingView: View {
     @State private var addBatch: TrackBatch?
 
     var body: some View {
-        ZStack {
-            backdrop
+        Group {
             if let track = player.current {
                 content(track)
             } else {
                 ContentUnavailableView("Nic nehraje", systemImage: "music.note")
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // a background never affects layout; as a ZStack sibling the square
+        // cover was wider than the screen and pushed the controls off it
+        .background { backdrop }
         // this view is itself a sheet, so its own sheets present from here
         .environment(\.addToPlaylist, AddToPlaylistAction { addBatch = TrackBatch(tracks: $0) })
         .sheet(isPresented: $showQueue) {
@@ -40,11 +43,15 @@ struct NowPlayingView: View {
         ZStack {
             Theme.background
             if let art = player.artwork {
-                Image(uiImage: art)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 70)
-                    .scaleEffect(1.4)
+                Color.clear
+                    .overlay {
+                        Image(uiImage: art)
+                            .resizable()
+                            .scaledToFill()
+                            .blur(radius: 70)
+                            .scaleEffect(1.4)
+                    }
+                    .clipped()
                     .opacity(0.75)
                     .transition(.opacity)
             }
