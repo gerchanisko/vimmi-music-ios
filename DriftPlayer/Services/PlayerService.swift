@@ -61,6 +61,10 @@ final class PlayerService: ObservableObject {
     private var loadTask: Task<Void, Never>?
     /// Queue item whose stream was already re-resolved once after a failure.
     private var retriedItem: UUID?
+    /// Real length of the current stream, from its URL. AVPlayer reports twice
+    /// that for YouTube's fragmented MP4s (header + fragments) and would play
+    /// the second half as silence.
+    private var streamLength: Double?
 
     init(api: APIClient, recents: RecentsStore) {
         self.api = api
@@ -274,6 +278,12 @@ final class PlayerService: ObservableObject {
         let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 30
+        streamLength = StreamResolver.length(url)
+        if let streamLength {
+            // ends the song (and posts didPlayToEndTime) where the music ends
+            item.forwardPlaybackEndTime = CMTime(seconds: streamLength, preferredTimescale: 44_100)
+            duration = streamLength
+        }
         observe(item)
         player.replaceCurrentItem(with: item)
         if resumeAt > 1 {
@@ -350,10 +360,10 @@ final class PlayerService: ObservableObject {
         ) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
-        controlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
-            let status = player.timeControlStatus
+        controlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self else { return }
+                let status = self.player.timeControlStatus
                 let playing = status != .paused
                 self.isBuffering = status == .waitingToPlayAtSpecifiedRate
                 if playing != self.isPlaying {
@@ -367,7 +377,7 @@ final class PlayerService: ObservableObject {
     private func tick(_ time: CMTime) {
         let seconds = time.seconds
         if seconds.isFinite { currentTime = seconds }
-        if let d = player.currentItem?.duration, d.isNumeric, d.seconds.isFinite,
+        if streamLength == nil, let d = player.currentItem?.duration, d.isNumeric, d.seconds.isFinite,
            d.seconds > 0, abs(d.seconds - duration) > 0.5 {
             duration = d.seconds
             updateNowPlaying()

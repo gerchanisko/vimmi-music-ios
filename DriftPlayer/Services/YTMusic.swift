@@ -548,6 +548,12 @@ actor StreamResolver {
         return url
     }
 
+    /// googlevideo URLs carry the exact length as `dur=<seconds>`.
+    static func length(_ url: URL) -> Double? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "dur" }?.value.flatMap(Double.init).flatMap { $0 > 1 ? $0 : nil }
+    }
+
     /// googlevideo URLs carry `expire=<unix time>`; keep a 10 minute margin.
     private static func lifetime(_ url: URL) -> TimeInterval {
         let expire = URLComponents(url: url, resolvingAgainstBaseURL: false)?
