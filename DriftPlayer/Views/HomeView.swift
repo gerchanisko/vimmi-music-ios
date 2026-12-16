@@ -22,6 +22,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 header
+                UpdateBanner().padding(.horizontal)
                 if !library.playlists.isEmpty {
                     shortcuts
                 }

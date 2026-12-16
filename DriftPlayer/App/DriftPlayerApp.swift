@@ -7,6 +7,8 @@ struct DriftPlayerApp: App {
     @StateObject private var library: LibraryStore
     @StateObject private var player: PlayerService
     @StateObject private var ui = UIState()
+    @StateObject private var updates = UpdateChecker()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         Theme.registerFonts()
@@ -26,6 +28,10 @@ struct DriftPlayerApp: App {
                 .environmentObject(library)
                 .environmentObject(player)
                 .environmentObject(ui)
+                .environmentObject(updates)
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { Task { await updates.checkQuietly() } }
+                }
                 .preferredColorScheme(.dark)
                 // xtool builds skip the asset catalog, so set the accent here too
                 .tint(Theme.accent)

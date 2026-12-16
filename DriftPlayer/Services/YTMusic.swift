@@ -444,7 +444,7 @@ actor StreamResolver {
         if let hit = cache[id], hit.expires > Date() { return hit.url }
         if let running = inFlight[id] { return try await running.value }
         let task = Task { () throws -> URL in
-            try Self.pickAudio(try await self.playerJSON(id))
+            try await self.playable(id)
         }
         inFlight[id] = task
         defer { inFlight[id] = nil }
@@ -452,6 +452,29 @@ actor StreamResolver {
         cache[id] = Entry(url: url, expires: Date().addingTimeInterval(Self.lifetime(url)))
         if cache.count > 200 { cache = cache.filter { $0.value.expires > Date() } }
         return url
+    }
+
+    /// A URL YouTube really serves. About a third of visitor ids are bad for good:
+    /// they get a URL, but music tracks then answer 403. Only another id helps.
+    private func playable(_ id: String) async throws -> URL {
+        for _ in 0..<6 {
+            let url = try Self.pickAudio(try await playerJSON(id))
+            let used = visitor
+            if await !Self.refused(url) { return url }
+            if visitor == used { visitor = nil }
+        }
+        throw YTMusic.Failure.message("YouTube teď skladbu odmítá vydat, zkus to za chvíli.")
+    }
+
+    /// Asks for the whole file (a small range passes even with a bad id) and
+    /// hangs up after the headers.
+    private static func refused(_ url: URL) async -> Bool {
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("bytes=0-", forHTTPHeaderField: "Range")
+        guard let (bytes, response) = try? await YTMusic.session.bytes(for: request) else { return false }
+        bytes.task.cancel()
+        return (response as? HTTPURLResponse)?.statusCode == 403
     }
 
     func invalidate(_ id: String) {

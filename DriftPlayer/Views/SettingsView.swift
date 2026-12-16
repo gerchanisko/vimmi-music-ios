@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var api: APIClient
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var updates: UpdateChecker
     @Environment(\.dismiss) private var dismiss
 
     @State private var importing = false
@@ -27,8 +28,18 @@ struct SettingsView: View {
             }
 
             Section("O aplikaci") {
-                LabeledContent("Verze",
-                               value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                LabeledContent("Verze", value: UpdateChecker.version)
+                if updates.release != nil {
+                    UpdateBanner().listRowInsets(EdgeInsets())
+                } else {
+                    Button(updates.checking ? "Hledá se…" : "Zkontrolovat aktualizace") {
+                        Task { await updates.check() }
+                    }
+                    .disabled(updates.checking)
+                    if let text = updates.message {
+                        Text(text).font(.footnote).foregroundStyle(Theme.secondaryText)
+                    }
+                }
                 Text("Hudba jde přímo z YouTube Music. Postaveno na driftu (GPL-3.0).")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondaryText)
