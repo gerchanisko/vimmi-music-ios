@@ -2,14 +2,21 @@ import AVKit
 import CoreText
 import SwiftUI
 
-/// Vimmi's "Plakát" look: black, white and signal red, Archivo Black
-/// headlines, hard offset shadows, with iOS liquid glass on top.
+/// Vimmi's "Plakát" look: black, white and a signal colour, Archivo Black
+/// headlines, hard offset shadows, with iOS liquid glass on top. The signal
+/// colour and the dark grounds come from the palette picked in Settings.
 enum Theme {
-    static let accent = Color(red: 1, green: 0.231, blue: 0.165)        // #ff3b2a
-    static let accentDeep = Color(red: 0.91, green: 0.125, blue: 0.059) // #e8200f
-    static let background = Color(red: 0.039, green: 0.039, blue: 0.039) // #0a0a0a
-    static let surface = Color(red: 0.071, green: 0.071, blue: 0.071)
-    static let elevated = Color(red: 0.11, green: 0.11, blue: 0.11)
+    /// Set by `ThemeStore`; the root view is rebuilt when it changes.
+    static var current = Palette.saved
+
+    static var accent: Color { current.accent }
+    static var accentDeep: Color { current.accentDeep }
+    static var accentDark: Color { current.accentDark }
+    /// Text and icons drawn on the accent colour.
+    static var onAccent: Color { current.onAccent }
+    static var background: Color { current.background }
+    static var surface: Color { current.surface }
+    static var elevated: Color { current.elevated }
     static let secondaryText = Color(red: 0.66, green: 0.66, blue: 0.66)
 
     static let displayFont = "ArchivoBlack-Regular"
@@ -104,6 +111,7 @@ struct TrackBatch: Identifiable {
 final class UIState: ObservableObject {
     @Published var showNowPlaying = false
     @Published var showSettings = false
+    @Published var showRecap = false
     @Published var addToPlaylist: TrackBatch?
     @Published private(set) var toast: String?
     private var toastTask: Task<Void, Never>?
@@ -231,12 +239,12 @@ struct PlaylistCover: View {
 struct LikedSongsCover: View {
     var body: some View {
         GeometryReader { geo in
-            LinearGradient(colors: [Theme.accent, Theme.accentDeep, Color(red: 0.45, green: 0.04, blue: 0.02)],
+            LinearGradient(colors: [Theme.accent, Theme.accentDeep, Theme.accentDark],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
                 .overlay {
                     Image(systemName: "heart.fill")
                         .font(.system(size: geo.size.width * 0.38, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onAccent)
                 }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))

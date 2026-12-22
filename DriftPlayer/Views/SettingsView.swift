@@ -5,11 +5,15 @@ struct SettingsView: View {
     @EnvironmentObject private var api: APIClient
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var updates: UpdateChecker
+    @EnvironmentObject private var stats: ListeningStats
+    @EnvironmentObject private var theme: ThemeStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var importing = false
     @State private var exportURL: URL?
     @State private var message: String?
+    @State private var showRecap = false
+    @State private var confirmClear = false
 
     var body: some View {
         Form {
@@ -26,6 +30,33 @@ struct SettingsView: View {
             } footer: {
                 Text("Playlisty a oblíbené skladby jsou uložené v tomhle telefonu. Playlisty z driftu v počítači přeneseš importem souboru ~/.config/drift/playlists.json; skladby, které už tu máš, zůstanou.")
             }
+
+            Section {
+                ThemePicker()
+            } header: {
+                Text("Vzhled")
+            } footer: {
+                Text("Barva celé appky. Klepni a hned se přebarví.")
+            }
+
+            Section {
+                let year = ListeningStats.recapYear
+                if let recap = stats.recap(year) {
+                    LabeledContent("Poslech v roce \(String(year))", value: minuteCount(recap.minutes))
+                    LabeledContent("Přehrání", value: recap.plays.formatted())
+                }
+                if ListeningStats.recapSeason {
+                    Button("Tvůj rok \(String(year))") { showRecap = true }
+                }
+                Button("Smazat statistiky", role: .destructive) { confirmClear = true }
+                    .disabled(stats.years.isEmpty)
+            } header: {
+                Text("Statistiky poslechu")
+            } footer: {
+                Text("Vimmi si pamatuje, co a kdy posloucháš, a v prosinci ti z toho poskládá Tvůj rok (k vidění od 1. prosince do 15. ledna). Ukládá se jen v tomhle telefonu, nikam se neposílá.")
+            }
+
+            AdminSection()
 
             Section("O aplikaci") {
                 LabeledContent("Verze", value: UpdateChecker.version)
@@ -54,6 +85,14 @@ struct SettingsView: View {
             Task { await importFile(result) }
         }
         .task { writeExport() }
+        .fullScreenCover(isPresented: $showRecap) {
+            RecapView(year: ListeningStats.recapYear)
+        }
+        .confirmationDialog("Smazat všechny statistiky poslechu?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Smazat statistiky", role: .destructive) { stats.clear() }
+        } message: {
+            Text("Tvůj rok pak začne od nuly. Playlisty zůstanou.")
+        }
     }
 
     private func importFile(_ result: Result<URL, Error>) async {

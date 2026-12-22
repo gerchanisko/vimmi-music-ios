@@ -51,6 +51,9 @@ final class PlayerService: ObservableObject {
     private let player = AVPlayer()
     private let api: APIClient
     private let recents: RecentsStore
+    private let stats: ListeningStats
+    /// Player clock at the last tick, to count only time really listened.
+    private var lastTick: (item: UUID, time: Double)?
     /// The queue in its original order while shuffle is on.
     private var unshuffled: [QueueItem]?
     private var timeObserver: Any?
@@ -66,9 +69,10 @@ final class PlayerService: ObservableObject {
     /// the second half as silence.
     private var streamLength: Double?
 
-    init(api: APIClient, recents: RecentsStore) {
+    init(api: APIClient, recents: RecentsStore, stats: ListeningStats) {
         self.api = api
         self.recents = recents
+        self.stats = stats
         configureAudioSession()
         observePlayer()
         setupRemoteCommands()
@@ -377,10 +381,26 @@ final class PlayerService: ObservableObject {
     private func tick(_ time: CMTime) {
         let seconds = time.seconds
         if seconds.isFinite { currentTime = seconds }
+        countListening(seconds)
         if streamLength == nil, let d = player.currentItem?.duration, d.isNumeric, d.seconds.isFinite,
            d.seconds > 0, abs(d.seconds - duration) > 0.5 {
             duration = d.seconds
             updateNowPlaying()
+        }
+    }
+
+    /// Hands the time since the last tick to the stats, if the song really
+    /// played through it (a seek or a pause in between counts nothing).
+    private func countListening(_ seconds: Double) {
+        guard seconds.isFinite, let index, queue.indices.contains(index) else { lastTick = nil; return }
+        let entry = queue[index]
+        defer { lastTick = (entry.id, seconds) }
+        guard player.timeControlStatus == .playing, let last = lastTick, last.item == entry.id else { return }
+        let delta = seconds - last.time
+        // back at the start (repeat one, or scrubbed back): a new play
+        if seconds < 3, last.time > 20 { stats.restart() }
+        if delta > 0, delta < 2 {
+            stats.listened(entry.track, item: entry.id, seconds: delta, duration: duration)
         }
     }
 

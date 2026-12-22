@@ -29,8 +29,8 @@ struct RootView: View {
         .sheet(isPresented: $ui.showNowPlaying) {
             NowPlayingView()
         }
-        .sheet(isPresented: $ui.showSettings) {
-            NavigationStack { SettingsView() }
+        .fullScreenCover(isPresented: $ui.showRecap) {
+            RecapView(year: ListeningStats.recapYear)
         }
         .sheet(item: $ui.addToPlaylist) { batch in
             AddToPlaylistSheet(batch: batch)

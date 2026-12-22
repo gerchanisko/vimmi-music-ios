@@ -23,6 +23,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 30) {
                 header
                 UpdateBanner().padding(.horizontal)
+                RecapBanner().padding(.horizontal)
                 if !library.playlists.isEmpty {
                     shortcuts
                 }
@@ -73,6 +74,7 @@ struct HomeView: View {
                 .lineSpacing(-6)
                 .minimumScaleFactor(0.6)
             Rectangle().fill(.white).frame(height: 3)
+                .appear(delay: 0.2, from: .leading)
         }
         .padding(.horizontal)
     }
