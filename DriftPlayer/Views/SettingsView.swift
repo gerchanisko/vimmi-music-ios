@@ -12,7 +12,9 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var exportURL: URL?
     @State private var message: String?
-    @State private var showRecap = false
+    /// Tvůj rok over Settings; set here, not in a Form row, or SwiftUI
+    /// may drop the cover when it rebuilds the row.
+    @State private var recapCover: RecapCover?
     @State private var confirmClear = false
 
     var body: some View {
@@ -46,7 +48,7 @@ struct SettingsView: View {
                     LabeledContent("Přehrání", value: recap.plays.formatted())
                 }
                 if ListeningStats.recapSeason {
-                    Button("Tvůj rok \(String(year))") { showRecap = true }
+                    Button("Tvůj rok \(String(year))") { recapCover = RecapCover(demo: nil) }
                 }
                 Button("Smazat statistiky", role: .destructive) { confirmClear = true }
                     .disabled(stats.years.isEmpty)
@@ -56,7 +58,7 @@ struct SettingsView: View {
                 Text("Vimmi si pamatuje, co a kdy posloucháš, a v prosinci ti z toho poskládá Tvůj rok (k vidění od 1. prosince do 15. ledna). Ukládá se jen v tomhle telefonu, nikam se neposílá.")
             }
 
-            AdminSection()
+            AdminSection { recapCover = RecapCover(demo: $0) }
 
             Section("O aplikaci") {
                 LabeledContent("Verze", value: UpdateChecker.version)
@@ -85,8 +87,8 @@ struct SettingsView: View {
             Task { await importFile(result) }
         }
         .task { writeExport() }
-        .fullScreenCover(isPresented: $showRecap) {
-            RecapView(year: ListeningStats.recapYear)
+        .fullScreenCover(item: $recapCover) { cover in
+            RecapView(year: ListeningStats.recapYear, demo: cover.demo)
         }
         .confirmationDialog("Smazat všechny statistiky poslechu?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Smazat statistiky", role: .destructive) { stats.clear() }

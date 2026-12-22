@@ -113,16 +113,53 @@ final class ListeningStats: ObservableObject {
         return try JSONEncoder().encode(out)
     }
 
-    /// A made-up year on these songs, to preview the screens (Admin).
-    static func demo(from tracks: [Track], year: Int) -> Recap? {
-        let picked = Array(tracks.prefix(12))
+    /// When this phone got Vimmi Music: the app's Documents folder is made
+    /// on the first launch. The first counted day if that is earlier.
+    var installDate: Date {
+        var date = Date.now
+        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+           let made = (try? FileManager.default.attributesOfItem(atPath: docs.path))?[.creationDate] as? Date {
+            date = min(date, made)
+        }
+        for (year, y) in years {
+            if let first = y.first, let d = Self.dayFormatter.date(from: first) ?? DateComponents(calendar: .current, year: year, month: 1, day: 1).date {
+                date = min(date, d)
+            }
+        }
+        return date
+    }
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    /// A made-up year on these songs, to preview the screens (Admin). Sized to
+    /// the time the app has really been on this phone, about 40 min a day.
+    func demo(from tracks: [Track], year: Int) -> Recap? {
+        var seen = Set<String>()
+        let picked = Array(tracks.filter { seen.insert($0.id).inserted }.prefix(12))
         guard !picked.isEmpty else { return nil }
-        let songs = picked.enumerated().map { i, t in
-            Recap.Song(track: t, plays: max(48 - i * 4, 3), minutes: max(48 - i * 4, 3) * 3 + 7)
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: .now)
+        let yearStart = DateComponents(calendar: cal, year: year, month: 1, day: 1).date ?? today
+        let since = max(cal.startOfDay(for: installDate), yearStart)
+        let days = max((cal.dateComponents([.day], from: since, to: today).day ?? 0) + 1, 1)
+        let minutes = days * 41
+        let plays = max(minutes * 10 / 36, picked.count)
+
+        // the top song gets about a tenth of the plays, the rest less and less
+        let top = max(plays / 10, 3)
+        let songs = picked.enumerated().map { i, t -> Recap.Song in
+            let n = max(top - i * max(top / 8, 1), 1)
+            return Recap.Song(track: t, plays: n, minutes: n * 7 / 2)
         }
         var byArtist: [String: (plays: Int, minutes: Int)] = [:]
         for song in songs {
-            for name in artists(of: song.track) {
+            for name in Self.artists(of: song.track) {
                 byArtist[name, default: (0, 0)].plays += song.plays
                 byArtist[name, default: (0, 0)].minutes += song.minutes
             }
@@ -133,24 +170,23 @@ final class ListeningStats: ObservableObject {
         }
         // evenings heavy, a bump at lunch, quiet nights
         let hours = (0..<24).map { h -> Double in
-            let evening = exp(-pow(Double(h) - 21, 2) / 6) * 5400
-            let noon = exp(-pow(Double(h) - 12.5, 2) / 3) * 2200
-            return evening + noon + 120
+            exp(-pow(Double(h) - 21, 2) / 6) * 5400 + exp(-pow(Double(h) - 12.5, 2) / 3) * 2200 + 120
         }
-        let minutes = songs.reduce(0) { $0 + $1.minutes } * 9
+        let topDay = cal.date(byAdding: .day, value: days * 2 / 3, to: since) ?? today
         return Recap(year: year,
                      minutes: minutes,
-                     plays: songs.reduce(0) { $0 + $1.plays } * 9,
-                     songs: songs.count * 37,
-                     artistCount: max(byArtist.count * 11, 1),
-                     days: 214,
+                     plays: plays,
+                     songs: min(plays, max(picked.count, plays / 3)),
+                     artistCount: max(byArtist.count, 1),
+                     days: days,
                      songsTop: Array(songs.prefix(5)),
                      allTop: picked,
                      artistsTop: Array(artists),
                      peakHour: 21,
                      hours: hours,
-                     topDay: DateComponents(calendar: .current, year: year, month: 7, day: 18).date,
-                     topDayMinutes: 287)
+                     topDay: min(topDay, today),
+                     topDayMinutes: days == 1 ? minutes : 41 * 5 / 2,
+                     isDemo: true)
     }
 
     func clear() {
@@ -254,6 +290,8 @@ struct Recap {
     let hours: [Double]
     let topDay: Date?
     let topDayMinutes: Int
+    /// Made-up numbers from Admin, marked on every screen.
+    var isDemo = false
 
     /// What kind of listener the busiest hour makes you.
     var persona: (title: String, line: String) {

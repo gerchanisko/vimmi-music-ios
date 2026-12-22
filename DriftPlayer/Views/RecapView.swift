@@ -261,7 +261,12 @@ private struct IntroPage: View {
                 .lineLimit(1)
                 .appear(delay: 0.38, from: .bottom)
             Rectangle().fill(.white).frame(height: 3).padding(.vertical, 18).appear(delay: 0.55, from: .leading)
-            Text("Co ti letos hrálo, kdy a kolik. Všechno spočítané jen u tebe v telefonu.")
+            if recap.isDemo {
+                DemoBadge().padding(.bottom, 12).appear(delay: 0.65)
+            }
+            Text(recap.isDemo
+                 ? "Vymyšlená čísla na tvých skladbách, jen na vyzkoušení. Skutečné statistiky se nemění."
+                 : "Co ti letos hrálo, kdy a kolik. Všechno spočítané jen u tebe v telefonu.")
                 .font(.title3.weight(.medium))
                 .foregroundStyle(.white.opacity(0.8))
                 .appear(delay: 0.7)
@@ -472,6 +477,7 @@ struct RecapCard: View {
                 Text("VIMMI").font(Theme.display(14))
                 Circle().fill(Theme.accent).frame(width: 6, height: 6)
                 Text("MŮJ ROK \(String(recap.year))").font(.caption.weight(.heavy)).tracking(2)
+                if recap.isDemo { Spacer(); DemoBadge() }
                 Spacer()
             }
             if let cover = recap.artistsTop.first?.cover.flatMap({ covers[$0] }) {
@@ -748,5 +754,18 @@ func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
     case 1: return one
     case 2...4: return few
     default: return many
+    }
+}
+
+/// "UKÁZKA" on made-up numbers, so a demo never passes for real stats.
+struct DemoBadge: View {
+    var body: some View {
+        Text("UKÁZKA")
+            .font(.caption.weight(.heavy))
+            .tracking(2)
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Theme.accent)
     }
 }

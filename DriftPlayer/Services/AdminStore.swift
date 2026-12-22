@@ -31,7 +31,16 @@ final class AdminStore: ObservableObject {
 }
 
 /// The Settings section: a password field, then the experiments.
+/// One opening of Tvůj rok; `demo` carries made-up numbers from Admin.
+struct RecapCover: Identifiable {
+    let id = UUID()
+    let demo: Recap?
+}
+
 struct AdminSection: View {
+    /// Opens Tvůj rok (with demo numbers or nil for the real ones).
+    let openRecap: (Recap?) -> Void
+
     @EnvironmentObject private var admin: AdminStore
     @EnvironmentObject private var stats: ListeningStats
     @EnvironmentObject private var recents: RecentsStore
@@ -40,19 +49,13 @@ struct AdminSection: View {
 
     @State private var password = ""
     @State private var wrong = false
-    @State private var recap: RecapSheet?
     @State private var statsURL: URL?
     @State private var note: String?
-
-    private struct RecapSheet: Identifiable {
-        let id = UUID()
-        let demo: Recap?
-    }
 
     var body: some View {
         Section {
             if admin.unlocked {
-                Button("Tvůj rok \(String(ListeningStats.recapYear)) kdykoli") { recap = RecapSheet(demo: nil) }
+                Button("Tvůj rok \(String(ListeningStats.recapYear)) kdykoli") { openRecap(nil) }
                 Button("Tvůj rok s ukázkovými daty") { Task { await openDemo() } }
                 Toggle("Pruh Tvůj rok na Domů celý rok", isOn: $admin.bannerAlways)
                 if let statsURL {
@@ -82,9 +85,6 @@ struct AdminSection: View {
                  : "Věci, které se teprve zkoušejí. Potřebuješ heslo.")
         }
         .task(id: admin.unlocked) { writeStats() }
-        .fullScreenCover(item: $recap) { sheet in
-            RecapView(year: ListeningStats.recapYear, demo: sheet.demo)
-        }
     }
 
     private func tryUnlock() {
@@ -105,12 +105,12 @@ struct AdminSection: View {
         if tracks.count < 5, let liked = try? await api.playlist(likedSongsName) {
             tracks += liked.tracks.filter { t in !tracks.contains { $0.id == t.id } }
         }
-        guard let demo = ListeningStats.demo(from: tracks, year: ListeningStats.recapYear) else {
+        guard let demo = stats.demo(from: tracks, year: ListeningStats.recapYear) else {
             note = "Na ukázku potřebuju aspoň jednu skladbu v Naposledy hraných nebo v Oblíbených."
             return
         }
         note = nil
-        recap = RecapSheet(demo: demo)
+        openRecap(demo)
     }
 
     private func writeStats() {
