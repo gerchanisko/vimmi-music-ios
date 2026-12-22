@@ -495,18 +495,19 @@ actor StreamResolver {
 
     /// The player response, with a fresh visitor id if YouTube refuses the old one.
     private func playerJSON(_ id: String) async throws -> [String: Any] {
-        for attempt in 0..<2 {
+        for attempt in 0..<5 {
+            if attempt > 0 { try await Task.sleep(nanoseconds: UInt64(attempt) * 400_000_000) }
             if visitor == nil || attempt > 0 { visitor = try? await Self.fetchVisitor() }
             let json = try await Self.player(id, visitor: visitor)
             let status = YTMusic.at(json, "playabilityStatus", "status") as? String
-            if status == "LOGIN_REQUIRED", attempt == 0 { continue }
+            if status == "LOGIN_REQUIRED" { continue }
             guard status == "OK" else {
                 let reason = YTMusic.at(json, "playabilityStatus", "reason") as? String
                 throw YTMusic.Failure.message(reason ?? "Skladba se nedá přehrát (\(status ?? "neznámý stav")).")
             }
             return json
         }
-        throw YTMusic.Failure.message("YouTube tuhle skladbu odmítl.")
+        throw YTMusic.Failure.message("YouTube teď chce potvrdit, že nejsi robot. Zkus to za chvíli znovu.")
     }
 
     /// The visitor id YouTube hands out in `sw.js_data` (`)]}'` + JSON).
